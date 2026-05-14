@@ -1,0 +1,3 @@
+Rule name,Rule ID,Domain,Status,Risk class,Source IDs,Owner
+COPD insufficient data fallback,RULE-COPD-000,COPD,Needs technical review,Safety,SRC-GOLD-2026,Product Lead
+Asthma insufficient data fallback,RULE-ASTHMA-000,Asthma,Needs technical review,Safety,SRC-GINA-2026,Product Lead

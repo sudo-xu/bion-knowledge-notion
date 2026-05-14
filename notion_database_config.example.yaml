@@ -1,0 +1,45 @@
+# Пример настройки CSV -> Notion databases.
+# database_id берётся из URL базы Notion или из Share/Copy link.
+# Перед запуском создайте базы в Notion вручную и добавьте integration к странице/базам.
+
+databases:
+  Source Registry:
+    csv: source_registry.csv
+    database_id: "REPLACE_WITH_NOTION_DATABASE_ID"
+    title_column: "Name"
+    properties:
+      Name: { notion: "Name", type: "title" }
+      Source ID: { notion: "Source ID", type: "rich_text" }
+      Type: { notion: "Type", type: "select" }
+      Domain: { notion: "Domain", type: "multi_select" }
+      Status: { notion: "Status", type: "status" }
+      URL: { notion: "URL", type: "url" }
+      Last checked: { notion: "Last checked", type: "date" }
+      Owner: { notion: "Owner", type: "rich_text" }
+
+  Clinical Facts:
+    csv: clinical_facts.csv
+    database_id: "REPLACE_WITH_NOTION_DATABASE_ID"
+    title_column: "Fact title"
+    properties:
+      Fact title: { notion: "Fact title", type: "title" }
+      Fact ID: { notion: "Fact ID", type: "rich_text" }
+      Domain: { notion: "Domain", type: "select" }
+      Status: { notion: "Status", type: "status" }
+      Evidence level: { notion: "Evidence level", type: "select" }
+      Source IDs: { notion: "Source IDs", type: "rich_text" }
+      Last reviewed: { notion: "Last reviewed", type: "date" }
+      Reviewer: { notion: "Reviewer", type: "rich_text" }
+
+  Decision Rules:
+    csv: decision_rules.csv
+    database_id: "REPLACE_WITH_NOTION_DATABASE_ID"
+    title_column: "Rule name"
+    properties:
+      Rule name: { notion: "Rule name", type: "title" }
+      Rule ID: { notion: "Rule ID", type: "rich_text" }
+      Domain: { notion: "Domain", type: "select" }
+      Status: { notion: "Status", type: "status" }
+      Risk class: { notion: "Risk class", type: "select" }
+      Source IDs: { notion: "Source IDs", type: "rich_text" }
+      Owner: { notion: "Owner", type: "rich_text" }

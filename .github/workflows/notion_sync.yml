@@ -1,0 +1,64 @@
+name: Sync Bion docs to Notion
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run without writing to Notion"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+  push:
+    branches: ["main"]
+    paths:
+      - "notion_content/**"
+      - "scripts/**"
+      - "notion_database_config.yaml"
+      - ".github/workflows/notion_sync.yml"
+
+jobs:
+  notion-sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync Markdown pages
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
+          NOTION_VERSION: ${{ vars.NOTION_VERSION || '2026-03-11' }}
+        run: |
+          DRY=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          python scripts/notion_md_importer.py \
+            --source ./notion_content/pages \
+            --parent-page-id "$NOTION_PARENT_PAGE_ID" \
+            --state ./sync_state_pages.json \
+            $DRY
+
+      - name: Sync CSV databases
+        if: ${{ hashFiles('notion_database_config.yaml') != '' }}
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_VERSION: ${{ vars.NOTION_VERSION || '2026-03-11' }}
+        run: |
+          DRY=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          python scripts/notion_csv_to_database.py \
+            --source ./notion_content/databases \
+            --config ./notion_database_config.yaml \
+            --state ./sync_state_databases.json \
+            $DRY
