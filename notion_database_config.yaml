@@ -1,0 +1,80 @@
+# Placeholder production config.
+# Реальные database IDs подставляются из env/Secrets. Не коммитьте реальные IDs.
+
+databases:
+  Source Registry:
+    csv: source_registry.csv
+    database_id: "${NOTION_DB_SOURCE_REGISTRY_ID}"
+    title_column: "Name"
+    unique_key_column: "Source ID"
+    properties:
+      Name: { notion: "Name", type: "title" }
+      Source ID: { notion: "Source ID", type: "rich_text" }
+      Type: { notion: "Type", type: "select" }
+      Domain: { notion: "Domain", type: "multi_select" }
+      Status: { notion: "Status", type: "status" }
+      URL: { notion: "URL", type: "url" }
+      Last checked: { notion: "Last checked", type: "date" }
+      Owner: { notion: "Owner", type: "rich_text" }
+      Reviewer: { notion: "Reviewer", type: "rich_text" }
+      Evidence level: { notion: "Evidence level", type: "select" }
+
+  Clinical Facts:
+    csv: clinical_facts.csv
+    database_id: "${NOTION_DB_CLINICAL_FACTS_ID}"
+    title_column: "Fact title"
+    unique_key_column: "Fact ID"
+    properties:
+      Fact title: { notion: "Fact title", type: "title" }
+      Fact ID: { notion: "Fact ID", type: "rich_text" }
+      Domain: { notion: "Domain", type: "select" }
+      Status: { notion: "Status", type: "status" }
+      Evidence level: { notion: "Evidence level", type: "select" }
+      Source IDs: { notion: "Source IDs", type: "rich_text" }
+      Last reviewed: { notion: "Last reviewed", type: "date" }
+      Owner: { notion: "Owner", type: "rich_text" }
+      Reviewer: { notion: "Reviewer", type: "rich_text" }
+
+  Decision Rules:
+    csv: decision_rules.csv
+    database_id: "${NOTION_DB_DECISION_RULES_ID}"
+    title_column: "Rule name"
+    unique_key_column: "Rule ID"
+    properties:
+      Rule name: { notion: "Rule name", type: "title" }
+      Rule ID: { notion: "Rule ID", type: "rich_text" }
+      Domain: { notion: "Domain", type: "select" }
+      Status: { notion: "Status", type: "status" }
+      Risk class: { notion: "Risk class", type: "select" }
+      Source IDs: { notion: "Source IDs", type: "rich_text" }
+      Fact IDs: { notion: "Fact IDs", type: "rich_text" }
+      Owner: { notion: "Owner", type: "rich_text" }
+      Reviewer: { notion: "Reviewer", type: "rich_text" }
+      Last reviewed: { notion: "Last reviewed", type: "date" }
+      Evidence level: { notion: "Evidence level", type: "select" }
+      Fallback outcome: { notion: "Fallback outcome", type: "rich_text" }
+
+relations:
+  - name: "Clinical Facts -> Source Registry"
+    from_database: "Clinical Facts"
+    from_key_column: "Fact ID"
+    source_column: "Source IDs"
+    to_database: "Source Registry"
+    to_key_column: "Source ID"
+    notion_property: "Sources"
+
+  - name: "Decision Rules -> Clinical Facts"
+    from_database: "Decision Rules"
+    from_key_column: "Rule ID"
+    source_column: "Fact IDs"
+    to_database: "Clinical Facts"
+    to_key_column: "Fact ID"
+    notion_property: "Clinical facts"
+
+  - name: "Decision Rules -> Source Registry"
+    from_database: "Decision Rules"
+    from_key_column: "Rule ID"
+    source_column: "Source IDs"
+    to_database: "Source Registry"
+    to_key_column: "Source ID"
+    notion_property: "Sources"
