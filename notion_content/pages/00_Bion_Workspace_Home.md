@@ -23,5 +23,5 @@ GitHub является источником правды для Markdown/CSV. N
 - Needs source
 - Needs scientific review
 - Needs technical review
-- Approved
+- Approved (только при наличии source_id, reviewer и human review)
 - Deprecated

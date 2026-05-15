@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+
+sync_state*.json
+reports/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+.DS_Store

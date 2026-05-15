@@ -1,48 +1,65 @@
-# Настройка Notion для автоматического заполнения
+# Настройка Notion для Bion sync
 
-## 1. Создать integration
+## 1. Создать Notion integration
 
-1. Открыть Notion Developer portal.
-2. Создать internal connection для workspace Bion.
-3. Выдать capability для чтения/создания/обновления контента.
-4. Скопировать installation access token.
-5. Сохранить токен только в переменной окружения или GitHub Secret.
+1. Откройте Notion Developer portal.
+2. Создайте internal integration для workspace Bion.
+3. Выдайте capabilities на чтение, создание и обновление страниц.
+4. Скопируйте integration token.
+5. Сохраните token только в локальной env-переменной или GitHub Secret `NOTION_TOKEN`.
 
-## 2. Поделиться корневой страницей
+Токены, реальные page IDs/database IDs, `.env` и `sync_state*.json` не коммитятся.
 
-Создайте страницу, например `Bion Knowledge Base`. В меню страницы добавьте созданную integration через `Add connections`. Без этого API будет получать 403/404, и это будет не магия, а просто отсутствие доступа.
+## 2. Расшарить root page
 
-## 3. Получить ID страницы
+Создайте root page, например `Bion Knowledge Base`. В меню страницы выберите `Add connections` и добавьте integration. Без этого Notion API обычно вернёт `403` или `404`.
 
-ID обычно есть в URL страницы. Уберите дефисы или оставьте как есть: скрипты нормализуют ID.
+## 3. Получить parent page id
 
-## 4. Создать базы для CSV
+Откройте root page в браузере и скопируйте ID из URL. Скрипты принимают ID с дефисами и без дефисов.
 
-Создайте базы:
-
-- Source Registry
-- Clinical Facts
-- Decision Rules
-- Calculators
-- Review Tasks
-- Change Requests
-- Risk Register
-- Glossary
-- QA Test Cases
-- Release Log
-
-Затем впишите их database IDs в `notion_database_config.yaml`.
-
-## 5. Проверить доступ
-
-Запустите dry-run:
+Локально:
 
 ```bash
-python scripts/notion_md_importer.py --source ./notion_content/pages --parent-page-id "$NOTION_PARENT_PAGE_ID" --dry-run
+export NOTION_PARENT_PAGE_ID="REPLACE_WITH_PARENT_PAGE_ID"
 ```
 
-Затем реальный импорт:
+В GitHub Actions добавьте secret `NOTION_PARENT_PAGE_ID`.
+
+## 4. Создать базы
+
+Создайте базы вручную:
+
+- Source Registry;
+- Clinical Facts;
+- Decision Rules.
+
+Минимальный набор relation properties:
+
+- `Clinical Facts.Sources` -> `Source Registry`;
+- `Decision Rules.Clinical facts` -> `Clinical Facts`;
+- `Decision Rules.Sources` -> `Source Registry`.
+
+Если позже добавляются Calculators, Warnings или QA Test Cases, сначала обновите CSV, `notion_database_config.yaml`, документацию и validation.
+
+## 5. Прописать database ids
+
+В production не коммитьте реальные IDs. Используйте env/Secrets:
 
 ```bash
-python scripts/notion_md_importer.py --source ./notion_content/pages --parent-page-id "$NOTION_PARENT_PAGE_ID"
+export NOTION_DB_SOURCE_REGISTRY_ID="REPLACE_WITH_SOURCE_REGISTRY_DATABASE_ID"
+export NOTION_DB_CLINICAL_FACTS_ID="REPLACE_WITH_CLINICAL_FACTS_DATABASE_ID"
+export NOTION_DB_DECISION_RULES_ID="REPLACE_WITH_DECISION_RULES_DATABASE_ID"
 ```
+
+`notion_database_config.yaml` содержит placeholders `${NOTION_DB_*}`. Скрипты подставляют env-переменные во время запуска.
+
+## 6. Проверить dry-run
+
+```bash
+python scripts/validate_bion_content.py --root . --strict
+python scripts/notion_md_importer.py --source ./notion_content/pages --parent-page-id dry_run_page --dry-run
+python scripts/notion_csv_to_database.py --source ./notion_content/databases --config ./notion_database_config.example.yaml --dry-run
+```
+
+Реальный sync запускайте только после успешного dry-run и ручной проверки схем в Notion.

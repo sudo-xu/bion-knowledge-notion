@@ -9,19 +9,40 @@ on:
         default: "true"
         type: choice
         options: ["true", "false"]
-  push:
-    branches: ["main"]
-    paths:
-      - "notion_content/**"
-      - "scripts/**"
-      - "notion_database_config.yaml"
-      - ".github/workflows/notion_sync.yml"
+      sync_pages:
+        description: "Sync Markdown pages"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      sync_databases:
+        description: "Sync CSV databases"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      apply_relations:
+        description: "Apply relation second pass"
+        required: true
+        default: "false"
+        type: choice
+        options: ["true", "false"]
+      strict_validation:
+        description: "Run strict scientific/content validation"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
 
 jobs:
   notion-sync:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+
+    env:
+      NOTION_VERSION: ${{ vars.NOTION_VERSION || '2026-03-11' }}
+      CONFIG_PATH: ./notion_database_config.yaml
 
     steps:
       - name: Checkout repository
@@ -35,30 +56,75 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Prepare report directory
+        run: mkdir -p reports
+
+      - name: Validate content
+        run: |
+          set -euo pipefail
+          STRICT=""
+          if [ "${{ inputs.strict_validation }}" = "true" ]; then STRICT="--strict"; fi
+          python scripts/validate_bion_content.py --root . $STRICT | tee reports/validation.txt
+
       - name: Sync Markdown pages
+        if: ${{ inputs.sync_pages == 'true' }}
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
-          NOTION_VERSION: ${{ vars.NOTION_VERSION || '2026-03-11' }}
         run: |
+          set -euo pipefail
           DRY=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          if [ "${{ inputs.dry_run }}" = "false" ] && [ -z "${NOTION_PARENT_PAGE_ID:-}" ]; then
+            echo "NOTION_PARENT_PAGE_ID secret is required for production sync"
+            exit 1
+          fi
+          PARENT_PAGE_ID="${NOTION_PARENT_PAGE_ID:-dry_run_page}"
           python scripts/notion_md_importer.py \
             --source ./notion_content/pages \
-            --parent-page-id "$NOTION_PARENT_PAGE_ID" \
+            --parent-page-id "$PARENT_PAGE_ID" \
             --state ./sync_state_pages.json \
-            $DRY
+            --update-existing \
+            $DRY | tee reports/pages_sync.txt
 
       - name: Sync CSV databases
-        if: ${{ hashFiles('notion_database_config.yaml') != '' }}
+        if: ${{ inputs.sync_databases == 'true' }}
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          NOTION_VERSION: ${{ vars.NOTION_VERSION || '2026-03-11' }}
+          NOTION_DB_SOURCE_REGISTRY_ID: ${{ secrets.NOTION_DB_SOURCE_REGISTRY_ID }}
+          NOTION_DB_CLINICAL_FACTS_ID: ${{ secrets.NOTION_DB_CLINICAL_FACTS_ID }}
+          NOTION_DB_DECISION_RULES_ID: ${{ secrets.NOTION_DB_DECISION_RULES_ID }}
         run: |
+          set -euo pipefail
           DRY=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
           python scripts/notion_csv_to_database.py \
             --source ./notion_content/databases \
-            --config ./notion_database_config.yaml \
+            --config "$CONFIG_PATH" \
             --state ./sync_state_databases.json \
-            $DRY
+            --update-existing \
+            $DRY | tee reports/databases_sync.txt
+
+      - name: Apply relation second pass
+        if: ${{ inputs.apply_relations == 'true' }}
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_SOURCE_REGISTRY_ID: ${{ secrets.NOTION_DB_SOURCE_REGISTRY_ID }}
+          NOTION_DB_CLINICAL_FACTS_ID: ${{ secrets.NOTION_DB_CLINICAL_FACTS_ID }}
+          NOTION_DB_DECISION_RULES_ID: ${{ secrets.NOTION_DB_DECISION_RULES_ID }}
+        run: |
+          set -euo pipefail
+          DRY=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          python scripts/notion_apply_relations.py \
+            --source ./notion_content/databases \
+            --config "$CONFIG_PATH" \
+            --state ./sync_state_databases.json \
+            $DRY | tee reports/relations_sync.txt
+
+      - name: Upload dry-run report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notion-sync-report
+          path: reports/

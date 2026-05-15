@@ -1,0 +1,2 @@
+Rule name,Rule ID,Domain,Status,Risk class,Source IDs,Fact IDs,Owner,Reviewer,Last reviewed,Evidence level,Fallback outcome
+REPLACE_WITH_RULE_NAME,RULE-REPLACE-001,REPLACE_WITH_DOMAIN,Needs technical review,Safety,SRC-REPLACE-001,FACT-REPLACE-001,NEEDS_OWNER,NEEDS_REVIEWER,2026-05-15,NEEDS_EVIDENCE_GRADING,insufficient_data

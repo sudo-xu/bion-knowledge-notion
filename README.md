@@ -1,81 +1,89 @@
 # Bion Notion Automation Toolkit RU
 
-Набор заготовок для автоматизации заполнения Notion-рабочего пространства Bion: Markdown-страницы, CSV-базы, GitHub Actions, Codex-инструкции и безопасный workflow для научной базы знаний.
+Репозиторий хранит русскоязычные Markdown/CSV/YAML/Python-артефакты для наполнения Notion-рабочего пространства Bion.
 
-## Что автоматизируется
+**GitHub is source of truth. Notion is reading/collaboration surface.**
 
-1. Создание дерева страниц Notion из Markdown-документов.
-2. Загрузка строк CSV в заранее созданные Notion databases.
-3. Повторяемый импорт через GitHub Actions.
-4. Работа Codex с репозиторием: правки Markdown, подготовка миграций, контроль качества, но без доступа к секретам напрямую.
-5. Защита от медицинской «самоуверенной ерунды»: статусы, source_id, review flow, запрет на утверждение клинических правил без научной проверки.
-
-## Минимальная схема
+## Схема
 
 ```text
 GitHub repository
-├── notion_content/
-│   ├── pages/                  # Markdown-страницы для Notion
-│   └── databases/              # CSV для Notion databases
-├── scripts/
-│   ├── notion_md_importer.py
-│   └── notion_csv_to_database.py
-├── .github/workflows/
-│   └── notion_sync.yml
-├── AGENTS.md                   # правила для Codex
-└── notion_database_config.yaml # database IDs и типы свойств
+  -> validation
+  -> GitHub Actions
+  -> Notion API
+  -> Notion workspace
 ```
 
-## Быстрый запуск локально
+## Быстрый путь
 
-1. Создайте Notion integration или personal access token.
-2. Поделитесь корневой страницей Notion с integration.
-3. Получите ID корневой страницы.
-4. Установите зависимости:
+Установить зависимости:
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-5. Настройте переменные окружения:
+Проверить контент:
 
 ```bash
-export NOTION_TOKEN="secret_xxx"
-export NOTION_PARENT_PAGE_ID="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-export NOTION_VERSION="2026-03-11"
+python scripts/validate_bion_content.py --root . --strict
 ```
 
-6. Импортируйте Markdown:
+Dry-run Markdown-страниц:
 
 ```bash
 python scripts/notion_md_importer.py \
   --source ./notion_content/pages \
-  --parent-page-id "$NOTION_PARENT_PAGE_ID" \
-  --state ./sync_state_pages.json
+  --parent-page-id dry_run_page \
+  --dry-run
 ```
 
-7. Импортируйте CSV в существующие базы:
+Dry-run CSV-баз:
 
 ```bash
 python scripts/notion_csv_to_database.py \
   --source ./notion_content/databases \
-  --config ./notion_database_config.yaml \
-  --state ./sync_state_databases.json
+  --config ./notion_database_config.example.yaml \
+  --dry-run
 ```
 
-## Что важно
+Тесты:
 
-- Токен Notion нельзя хранить в коде.
-- Codex не должен менять клинические утверждения в статусе `Approved` без создания change request.
-- Для медицинских материалов обязательны source_id, дата проверки, уровень доказательности и статус научного ревью.
-- API Notion имеет лимиты, поэтому скрипты используют батчи и обработку `429`.
-- Relations между базами лучше проставлять отдельным вторым проходом после создания страниц, иначе будет классическая инженерная комедия: ссылки нужны на объекты, которых ещё нет.
+```bash
+python -m pytest
+```
 
-## Рекомендованный процесс команды
+## GitHub Actions dry-run
 
-1. Научная команда правит Markdown/CSV в GitHub.
-2. Codex помогает привести материалы к шаблону и проверить структуру.
-3. Pull Request проходит ревью научной и технической командой.
-4. GitHub Actions запускает импорт в Notion после merge или вручную.
-5. Notion становится витриной для чтения, а GitHub остаётся источником правды.
+1. Откройте `Actions -> Sync Bion docs to Notion`.
+2. Запустите `workflow_dispatch`.
+3. Оставьте `dry_run=true`.
+4. Включите нужные флаги: `sync_pages`, `sync_databases`, `apply_relations`.
+5. Скачайте artifact `notion-sync-report` и проверьте отчёты.
 
+## Production sync
+
+Перед реальной записью в Notion:
+
+1. Создайте Notion integration и расшарьте root page с integration.
+2. Создайте Notion databases и relation properties вручную.
+3. Добавьте GitHub Secrets:
+   - `NOTION_TOKEN`;
+   - `NOTION_PARENT_PAGE_ID`;
+   - `NOTION_DB_SOURCE_REGISTRY_ID`;
+   - `NOTION_DB_CLINICAL_FACTS_ID`;
+   - `NOTION_DB_DECISION_RULES_ID`.
+4. Запустите workflow с `dry_run=false`.
+
+Реальные `.env`, `sync_state*.json`, Notion page IDs/database IDs и токены не коммитятся. В репозитории допускаются только placeholders.
+
+## Что автоматизируется
+
+- создание/обновление Notion pages из Markdown;
+- импорт CSV-строк в заранее созданные Notion databases;
+- повторный idempotent sync через state mapping;
+- второй проход для relations после CSV import;
+- проверка источников, review-метаданных, fallback для decision rules и secret-like строк.
+
+## Научные ограничения
+
+Codex и automation не переводят клинические факты, правила, калькуляторы или предупреждения в `Approved` без human review. Любой clinical/scientific объект должен иметь `source_id`, ссылку через source registry, дату проверки, статус review, owner/reviewer и evidence level или `NEEDS_EVIDENCE_GRADING`.
